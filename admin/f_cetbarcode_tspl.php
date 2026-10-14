@@ -18,9 +18,9 @@ function tspl_label($ox, $nm, $bar, $harga)
     $xL   = $ox + 32;
     $xBar = $ox + 56;
     $hBar = 48;
-    $yNm  = 6;
-    $yHr  = 18;
-    $yBar = 32;
+    $yNm  = 16;
+    $yHr  = 28;
+    $yBar = 42;
     $xh   = $ox + 228 - (strlen($harga) * 8);
     if ($xh < $xL + 80) {
         $xh = $xL + 80;
