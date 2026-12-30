@@ -54,6 +54,9 @@
     min-width: 2%;
     transition: width 0.3s ease;
   }
+  tr.opname-row-ok td { background-color: #e8f6ec !important; }
+  tr.opname-row-diff td { background-color: #fff4d6 !important; }
+  .opname-selisih { display: block; font-size: 7.5pt; font-weight: bold; min-height: 11px; line-height: 1.1; }
 
 </style>
 
@@ -83,6 +86,86 @@
   function opnameGetSatLabel(nmsat, nmsatPack, hasPack) {
     if (opnameGetSatuanMode() === 'pack' && hasPack) return nmsatPack;
     return nmsat;
+  }
+
+  function opnameFmt(n) {
+    var r = Math.round((parseFloat(n) || 0) * 100) / 100;
+    return String(r);
+  }
+
+  function opnameStokDisplay(stokKecil, faktorPack, hasPack) {
+    stokKecil = parseFloat(stokKecil) || 0;
+    if (opnameGetSatuanMode() === 'pack' && hasPack && faktorPack > 0) {
+      return stokKecil / faktorPack;
+    }
+    return stokKecil;
+  }
+
+  function opnameSelisihInfo(inputEl) {
+    var raw = inputEl.value;
+    if (raw === '') return null;
+    var m = opnameReadInputMeta(inputEl);
+    var qty = parseFloat(raw);
+    if (isNaN(qty)) return null;
+    var stokDisp = opnameStokDisplay(m.stok, m.faktorPack, m.hasPack);
+    var sel = qty - stokDisp;
+    return {
+      sesuai: Math.abs(sel) < 0.0001,
+      sel: sel,
+      sat: opnameGetSatLabel(m.nmsat, m.nmsatPack, m.hasPack),
+      stokDisp: stokDisp,
+      qty: qty,
+      kdBrg: m.kdBrg
+    };
+  }
+
+  function opnameConfirmText(info) {
+    if (!info) return 'Yakin akan dilakukan penyesuaian ?';
+    if (info.sesuai) {
+      return 'Hitung fisik sama dengan stok sistem (' + opnameFmt(info.stokDisp) + ' ' + info.sat + '). Tetap simpan penyesuaian ' + info.kdBrg + '?';
+    }
+    var sign = info.sel > 0 ? '+' : '';
+    return 'Stok sistem ' + opnameFmt(info.stokDisp) + ' ' + info.sat
+      + ', hitung fisik ' + opnameFmt(info.qty) + ' ' + info.sat
+      + '. Selisih ' + sign + opnameFmt(info.sel) + ' ' + info.sat
+      + '.\nLanjutkan penyesuaian ' + info.kdBrg + '?';
+  }
+
+  function opnameMarkSelisih(inputEl) {
+    var row = inputEl.closest ? inputEl.closest('tr') : null;
+    var hint = row ? row.querySelector('.opname-selisih') : null;
+    var info = opnameSelisihInfo(inputEl);
+    if (!info) {
+      if (row) {
+        row.classList.remove('opname-row-ok');
+        row.classList.remove('opname-row-diff');
+      }
+      if (hint) hint.textContent = '';
+      return null;
+    }
+    if (row) {
+      row.classList.toggle('opname-row-ok', info.sesuai);
+      row.classList.toggle('opname-row-diff', !info.sesuai);
+    }
+    if (hint) {
+      hint.textContent = info.sesuai
+        ? 'Sesuai'
+        : ('Selisih ' + (info.sel > 0 ? '+' : '') + opnameFmt(info.sel) + ' ' + info.sat);
+      hint.style.color = info.sesuai ? '#1e7e34' : '#b00020';
+    }
+    return info;
+  }
+
+  function opnameLanjut() {
+    var info = window._opnameSelisihInfo || null;
+    if (!confirm(opnameConfirmText(info))) {
+      document.getElementById('keyadjust').value = '';
+      return;
+    }
+    savedata();
+    caribrgstok(1, true);
+    document.getElementById('ket_ad').value = '';
+    document.getElementById('fproses').style.display = 'none';
   }
 
   function opnameReadInputMeta(el) {
@@ -117,7 +200,8 @@
       popnew_error('Maksimal penyesuaian ' + maksDisp + ' ' + opnameGetSatLabel(m.nmsat, m.nmsatPack, m.hasPack));
       return;
     }
-    if (confirm('Apakah Kode Barang ' + m.kdBrg + ' akan dilakukan penyesuaian ?')) {
+    var infoQuick = opnameSelisihInfo(inputEl);
+    if (confirm(opnameConfirmText(infoQuick))) {
       document.getElementById('keyadjust').value = qtySmallest + ';' + m.kdBrg;
       savedata();
       caribrgstok(1, true);
@@ -153,6 +237,14 @@
       document.getElementById('row_stok_smallest').style.display = 'none';
     }
     document.getElementById('ketbrg').innerHTML = '<p> Nama Barang : ' + m.nmBrg + '</p>';
+    var infoModal = opnameMarkSelisih(inputEl);
+    window._opnameSelisihInfo = infoModal;
+    var box = document.getElementById('opname_selisih_info');
+    if (box && infoModal) {
+      box.textContent = opnameConfirmText(infoModal).split('\n')[0];
+      box.style.color = infoModal.sesuai ? '#1e7e34' : '#b00020';
+      box.style.background = infoModal.sesuai ? '#e8f6ec' : '#fff4d6';
+    }
     document.getElementById('ket_ad').focus();
   }
 
@@ -523,6 +615,9 @@
               </div>
             </div>
         </div>
+        <div class="col-sm-12">
+          <div id="opname_selisih_info" style="margin:0 12px 8px;padding:8px 10px;border-radius:4px;font-weight:bold;font-size:10pt;"></div>
+        </div>
         <div class="row container">
           <div class="col-sm">
             <b>Silahkan isi keterangan penyesuaian</b>
@@ -533,11 +628,7 @@
           <div class="col-sm-6 offset-sm-3">
             <div class="form-group row">
               <div class="col-sm">
-                <button class="btn btn-md btn-primary form-control" 
-                  onclick="if (confirm('Yakin akan dilakukan penyesuaian ?')){
-                  savedata();caribrgstok(1,true);document.getElementById('ket_ad').value='';document.getElementById('fproses').style.display='none';}else{document.getElementById('keyadjust').value='';
-                  } "
-                  >Lanjutkan</button>
+                <button class="btn btn-md btn-primary form-control" type="button" onclick="opnameLanjut()">Lanjutkan</button>
               </div>
               <div class="col-sm">
                 <button class="btn btn-md btn-warning form-control" onclick="document.getElementById('fproses').style.display='none'">Batal</button>

@@ -231,8 +231,10 @@
             data-nmsat-pack="<?=htmlspecialchars($nmsat_pack, ENT_QUOTES)?>"
             data-nm-brg="<?=htmlspecialchars($data['nm_brg'], ENT_QUOTES)?>"
             data-stok="<?=$data['stok_juals']?>"
+            oninput="opnameMarkSelisih(this)"
             style="border: none;background-color: transparent;text-align: center;font-size:9pt;min-width:70px" aria-describedby="button-addon2">
           <small style="font-size:7pt;color:#666"><?=$adj_sat_label?></small>
+          <span class="opname-selisih"></span>
         </td>
         <td align="center">
           <button class="btn btn-sm btn-outline-success fa fa-hdd-o opname-adj-btn" type="button" id="<?=$no.'btn-pil'?>" onclick="opnameAdjustModal(document.getElementById('<?=$no.'adpil'?>'))">
